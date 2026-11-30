@@ -1,0 +1,30 @@
+
+name: TikTok Sandbox Test Upload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload-video:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Requests
+        run: pip install requests
+
+      - name: Upload Test Video to TikTok
+        env:
+          TIKTOK_TOKEN_URL: ${{ secrets.TIKTOK_TOKEN_URL }}
+          TIKTOK_WORKER_SECRET: ${{ secrets.TIKTOK_WORKER_SECRET }}
+        run: python tiktok_upload.py
