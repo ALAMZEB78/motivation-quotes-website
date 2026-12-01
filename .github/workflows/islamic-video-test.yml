@@ -1,0 +1,39 @@
+
+name: Islamic Video Generator Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  islamic-video:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install System Requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+
+      - name: Install Python Packages
+        run: |
+          pip install requests pillow edge-tts arabic-reshaper python-bidi
+
+      - name: Generate Islamic Video
+        run: python islamic_video.py
+
+      - name: Upload Islamic Video
+        uses: actions/upload-artifact@v4
+        with:
+          name: Islamic-Urdu-Video
+          path: videos/test.mp4
