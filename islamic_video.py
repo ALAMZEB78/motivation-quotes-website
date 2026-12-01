@@ -2,7 +2,6 @@
 import asyncio
 import subprocess
 from pathlib import Path
-
 from PIL import Image, ImageDraw, ImageFont
 import edge_tts
 import arabic_reshaper
@@ -18,124 +17,154 @@ AUDIO = OUTPUT / "islamic_voice.mp3"
 
 WIDTH = 1080
 HEIGHT = 1920
-DURATION = 40
-
 VOICE = "ur-PK-UzmaNeural"
 
+# Voice text: pronunciation-friendly Urdu
 SCRIPT = """
-کیا آپ جانتے ہیں کہ اللہ تعالیٰ کے ہاں نیت کی کتنی اہمیت ہے؟
+آج ہم ایک بہت اہم حدیث سیکھیں گے۔
 
-رسول اللہ صلی اللہ علیہ وسلم نے فرمایا:
+ہمارے پیارے نبی، محمد صلی اللہ علیہ وسلم، نے فرمایا:
 
-اعمال کا دارومدار نیتوں پر ہے، اور ہر شخص کو وہی ملے گا جس کی اس نے نیت کی۔
+اعمال کا دارومدار نیتوں پر ہے۔
 
-اس لیے کوئی بھی نیک کام کرنے سے پہلے اپنی نیت درست کریں۔
+اور ہر انسان کو وہی ملے گا جس کی اس نے نیت کی۔
 
-چاہے صدقہ ہو، نماز ہو یا کسی کی مدد، ہر کام صرف اللہ تعالیٰ کی رضا کے لیے کریں۔
+اس لیے ہمیں ہر نیک کام صرف اللہ تعالیٰ کی رضا کے لیے کرنا چاہیے۔
+
+چاہے نماز ہو، صدقہ ہو یا کسی کی مدد کرنا۔
 
 اللہ تعالیٰ ہماری نیتوں کو پاک فرمائے۔ آمین۔
 
-حوالہ: صحیح بخاری، حدیث نمبر 1۔
+یہ حدیث صحیح بخاری میں بیان ہوئی ہے۔
 """
+
+# Exact Urdu text displayed on screen
+TEXT_LINES = [
+    "آج کی خوبصورت حدیث",
+    "",
+    "رسول اللہ ﷺ نے فرمایا:",
+    "",
+    "اعمال کا دارومدار",
+    "نیتوں پر ہے۔",
+    "",
+    "ہر انسان کو وہی ملے گا",
+    "جس کی اس نے نیت کی۔",
+    "",
+    "ہر نیک کام اللہ تعالیٰ",
+    "کی رضا کے لیے کریں۔",
+    "",
+    "اللہ ہماری نیتیں پاک فرمائے",
+    "آمین",
+]
+
+
+def find_font():
+    candidates = [
+        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+
+    for path in candidates:
+        if Path(path).exists():
+            return path
+
+    raise FileNotFoundError("Urdu font not found")
+
+
+def shape_text(text):
+    if not text:
+        return ""
+    reshaped = arabic_reshaper.reshape(text)
+    return get_display(reshaped)
 
 
 def make_background():
-    image = Image.new("RGB", (WIDTH, HEIGHT))
+    image = Image.new("RGB", (WIDTH, HEIGHT), (5, 35, 29))
     draw = ImageDraw.Draw(image)
 
-    # Dark green gradient
+    # Green background gradient
     for y in range(HEIGHT):
-        shade = int(12 + (y / HEIGHT) * 25)
-        draw.line((0, y, WIDTH, y), fill=(5, shade + 30, shade))
+        shade = int(20 + (y / HEIGHT) * 25)
+        draw.line(
+            (0, y, WIDTH, y),
+            fill=(4, shade, shade - 5)
+        )
 
-    # Decorative mosque domes
-    draw.ellipse((250, 1120, 830, 1700), fill=(9, 47, 39))
-    draw.rectangle((250, 1400, 830, 1920), fill=(9, 47, 39))
+    # Mosque decoration
+    draw.ellipse(
+        (250, 1250, 830, 1830),
+        fill=(9, 48, 39)
+    )
+    draw.rectangle(
+        (250, 1500, 830, 1920),
+        fill=(9, 48, 39)
+    )
 
-    draw.ellipse((80, 1330, 330, 1580), fill=(8, 42, 35))
-    draw.rectangle((80, 1450, 330, 1920), fill=(8, 42, 35))
+    draw.rectangle(
+        (130, 1050, 200, 1600),
+        fill=(12, 60, 48)
+    )
+    draw.polygon(
+        [(130, 1050), (165, 940), (200, 1050)],
+        fill=(210, 170, 95)
+    )
 
-    draw.ellipse((750, 1330, 1000, 1580), fill=(8, 42, 35))
-    draw.rectangle((750, 1450, 1000, 1920), fill=(8, 42, 35))
-
-    # Minarets
-    draw.rectangle((120, 900, 190, 1550), fill=(12, 57, 46))
-    draw.polygon([(120, 900), (155, 790), (190, 900)], fill=(194, 157, 86))
-
-    draw.rectangle((890, 900, 960, 1550), fill=(12, 57, 46))
-    draw.polygon([(890, 900), (925, 790), (960, 900)], fill=(194, 157, 86))
+    draw.rectangle(
+        (880, 1050, 950, 1600),
+        fill=(12, 60, 48)
+    )
+    draw.polygon(
+        [(880, 1050), (915, 940), (950, 1050)],
+        fill=(210, 170, 95)
+    )
 
     image.save(BACKGROUND)
 
 
-def get_font(size):
-    paths = [
-        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
-    ]
-
-    for path in paths:
-        if Path(path).exists():
-            return ImageFont.truetype(path, size)
-
-    raise FileNotFoundError(
-        "Urdu font not found. Install fonts-noto-core."
-    )
-
-
-def make_text_image():
+def make_urdu_text():
     image = Image.open(BACKGROUND).convert("RGB")
     draw = ImageDraw.Draw(image)
 
-    title_font = get_font(65)
-    text_font = get_font(48)
-    footer_font = get_font(37)
+    font_path = find_font()
+    title_font = ImageFont.truetype(font_path, 66)
+    body_font = ImageFont.truetype(font_path, 53)
+    footer_font = ImageFont.truetype(font_path, 39)
 
-    gold = (232, 198, 125)
+    gold = (238, 204, 135)
     white = (255, 255, 255)
 
-    def rtl(text):
-        return get_display(arabic_reshaper.reshape(text))
-
     draw.text(
-        (WIDTH // 2, 180),
-        rtl("اسلامی حدیث"),
+        (WIDTH // 2, 190),
+        shape_text("اسلامی حدیث"),
         font=title_font,
         fill=gold,
         anchor="mm"
     )
 
-    lines = [
-        "اعمال کا دارومدار نیتوں پر ہے",
-        "",
-        "رسول اللہ صلی اللہ علیہ وسلم نے فرمایا:",
-        "",
-        "ہر شخص کو وہی ملے گا جس کی اس نے نیت کی۔",
-        "",
-        "اپنی نیت درست رکھیں اور ہر نیک کام",
-        "صرف اللہ تعالیٰ کی رضا کے لیے کریں۔",
-        "",
-        "اللہ تعالیٰ ہماری نیتوں کو پاک فرمائے۔",
-        "آمین",
-    ]
+    y = 390
 
-    y = 430
-
-    for line in lines:
+    for line in TEXT_LINES:
         if line:
+            font = footer_font if line == "آمین" else body_font
+            color = gold if line in [
+                "آج کی خوبصورت حدیث",
+                "آمین"
+            ] else white
+
             draw.text(
                 (WIDTH // 2, y),
-                rtl(line),
-                font=text_font,
-                fill=white,
-                anchor="mm",
-                align="center"
+                shape_text(line),
+                font=font,
+                fill=color,
+                anchor="mm"
             )
-        y += 105
+
+        y += 100
 
     draw.text(
-        (WIDTH // 2, 1650),
-        rtl("حوالہ: صحیح بخاری، حدیث 1"),
+        (WIDTH // 2, 1660),
+        shape_text("حوالہ: صحیح بخاری، حدیث نمبر 1"),
         font=footer_font,
         fill=gold,
         anchor="mm"
@@ -145,13 +174,13 @@ def make_text_image():
 
 
 async def make_voice():
-    communicate = edge_tts.Communicate(
+    speech = edge_tts.Communicate(
         SCRIPT,
         VOICE,
-        rate="-5%",
+        rate="-12%",
         volume="+0%"
     )
-    await communicate.save(str(AUDIO))
+    await speech.save(str(AUDIO))
 
 
 def make_video():
@@ -161,8 +190,8 @@ def make_video():
         "-loop", "1",
         "-i", str(BACKGROUND),
         "-i", str(AUDIO),
-        "-t", str(DURATION),
         "-vf", "scale=720:1280,format=yuv420p",
+        "-t", "40",
         "-c:v", "libx264",
         "-preset", "ultrafast",
         "-r", "25",
@@ -181,17 +210,16 @@ async def main():
     print("Creating Islamic background...")
     make_background()
 
-    print("Adding Urdu text...")
-    make_text_image()
+    print("Writing correct Urdu text...")
+    make_urdu_text()
 
-    print("Creating Urdu voice...")
+    print("Generating Urdu voice...")
     await make_voice()
 
-    print("Creating 40-second video...")
+    print("Making Islamic video...")
     make_video()
 
-    print("SUCCESS! Islamic video created:")
-    print(VIDEO)
+    print("SUCCESS:", VIDEO)
 
 
 if __name__ == "__main__":
