@@ -23,8 +23,7 @@ jobs:
       - name: Install System Requirements
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core
-
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
       - name: Install Python Packages
         run: |
           pip install requests pillow edge-tts arabic-reshaper python-bidi
