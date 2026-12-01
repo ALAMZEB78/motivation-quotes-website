@@ -30,8 +30,8 @@ def main():
     video = VIDEO_PATH.read_bytes()
     size = len(video)
 
-    if size < 5 * 1024 * 1024 or size > 64 * 1024 * 1024:
-        sys.exit("Test video must be between 5 MB and 64 MB.")
+    if size > 64 * 1024 * 1024:
+    sys.exit("Test video must be 64 MB or smaller.")
 
     print("Getting TikTok access token...")
 
