@@ -13,7 +13,11 @@ API = "https://open.tiktokapis.com/v2"
 
 
 def check_response(response):
-    response.raise_for_status()
+    if not response.ok:
+        print("HTTP STATUS:", response.status_code)
+        print("TIKTOK ERROR DETAILS:", response.text)
+        response.raise_for_status()
+
     data = response.json()
 
     error = data.get("error", {})
@@ -21,7 +25,6 @@ def check_response(response):
         raise RuntimeError(f"TikTok API Error: {data}")
 
     return data
-
 
 def main():
     if not VIDEO_PATH.exists():
