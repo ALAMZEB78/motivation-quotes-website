@@ -59,11 +59,12 @@ TEXT_LINES = [
 
 
 def find_font():
-    candidates = [
-        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ]
+    path = "/usr/share/fonts/truetype/noto/NotoNastaliqUrdu-Regular.ttf"
+
+    if Path(path).exists():
+        return path
+
+    raise FileNotFoundError("Noto Nastaliq Urdu font not found")
 
     for path in candidates:
         if Path(path).exists():
