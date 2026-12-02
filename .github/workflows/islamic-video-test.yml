@@ -24,9 +24,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+          sudo apt-get install -y libraqm-dev libharfbuzz-dev libfribidi-dev
+          sudo apt-get install -y libjpeg-dev zlib1g-dev libfreetype6-dev pkg-config python3-dev
+
       - name: Install Python Packages
         run: |
-          pip install requests pillow edge-tts arabic-reshaper python-bidi
+          pip install --upgrade pip
+          pip install --no-binary=Pillow pillow
+
+      - name: Check Urdu Support
+        run: |
+          python -c "from PIL import features; print('RAQM:', features.check_feature('raqm')); assert features.check_feature('raqm')"
 
       - name: Generate Islamic Video
         run: python islamic_video.py
