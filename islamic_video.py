@@ -1,9 +1,10 @@
 
-import asyncio
 import subprocess
+import urllib.request
 from pathlib import Path
+from datetime import date
+
 from PIL import Image, ImageDraw, ImageFont
-import edge_tts
 import arabic_reshaper
 from bidi.algorithm import get_display
 
@@ -12,216 +13,166 @@ OUTPUT = BASE / "videos"
 OUTPUT.mkdir(exist_ok=True)
 
 VIDEO = OUTPUT / "test.mp4"
-BACKGROUND = OUTPUT / "islamic_background.png"
-AUDIO = OUTPUT / "islamic_voice.mp3"
 
 WIDTH = 1080
 HEIGHT = 1920
-VOICE = "ur-PK-UzmaNeural"
+DURATION = 40
+FPS = 30
 
-# Voice text: pronunciation-friendly Urdu
-SCRIPT = """
-آج ہم ایک بہت اہم حدیث سیکھیں گے۔
-
-ہمارے پیارے نبی، محمد صلی اللہ علیہ وسلم، نے فرمایا:
-
-اعمال کا دارومدار نیتوں پر ہے۔
-
-اور ہر انسان کو وہی ملے گا جس کی اس نے نیت کی۔
-
-اس لیے ہمیں ہر نیک کام صرف اللہ تعالیٰ کی رضا کے لیے کرنا چاہیے۔
-
-چاہے نماز ہو، صدقہ ہو یا کسی کی مدد کرنا۔
-
-اللہ تعالیٰ ہماری نیتوں کو پاک فرمائے۔ آمین۔
-
-یہ حدیث صحیح بخاری میں بیان ہوئی ہے۔
-"""
-
-# Exact Urdu text displayed on screen
-TEXT_LINES = [
-    "آج کی خوبصورت حدیث",
-    "",
-    "رسول اللہ ﷺ نے فرمایا:",
-    "",
+# Pehli sahih Hadith: Sahih al-Bukhari 1
+TITLE = "حدیث نبوی ﷺ"
+HADITH_LINES = [
     "اعمال کا دارومدار",
-    "نیتوں پر ہے۔",
-    "",
-    "ہر انسان کو وہی ملے گا",
-    "جس کی اس نے نیت کی۔",
-    "",
-    "ہر نیک کام اللہ تعالیٰ",
-    "کی رضا کے لیے کریں۔",
-    "",
-    "اللہ ہماری نیتیں پاک فرمائے",
-    "آمین",
+    "نیتوں پر ہے۔"
 ]
+REFERENCE = "صحیح البخاری: 1"
+
+FONT_FILE = BASE / "NotoNastaliqUrdu.ttf"
+FONT_URL = (
+    "https://raw.githubusercontent.com/google/fonts/main/"
+    "ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf"
+)
 
 
-def find_font():
-    path = "/usr/share/fonts/truetype/noto/NotoNastaliqUrdu-Regular.ttf"
+def get_font():
+    if FONT_FILE.exists():
+        return str(FONT_FILE)
 
-    if Path(path).exists():
-        return path
+    system_fonts = [
+        "/usr/share/fonts/truetype/noto/NotoNastaliqUrdu-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoNastaliqUrdu.ttf",
+    ]
 
-    raise FileNotFoundError("Noto Nastaliq Urdu font not found")
-
-    for path in candidates:
+    for path in system_fonts:
         if Path(path).exists():
             return path
 
-    raise FileNotFoundError("Urdu font not found")
+    print("Downloading Urdu Nastaliq font...")
+    urllib.request.urlretrieve(FONT_URL, FONT_FILE)
+    return str(FONT_FILE)
 
 
-def shape_text(text):
-    if not text:
-        return ""
+def urdu(text):
     reshaped = arabic_reshaper.reshape(text)
     return get_display(reshaped)
 
 
-def make_background():
-    image = Image.new("RGB", (WIDTH, HEIGHT), (5, 35, 29))
-    draw = ImageDraw.Draw(image)
+def choose_background():
+    images = []
+    for pattern in (
+        "islamic_background_*.jpg",
+        "islamic_background_*.jpeg",
+        "islamic_background_*.png",
+    ):
+        images.extend(BASE.glob(pattern))
 
-    # Green background gradient
-    for y in range(HEIGHT):
-        shade = int(20 + (y / HEIGHT) * 25)
-        draw.line(
-            (0, y, WIDTH, y),
-            fill=(4, shade, shade - 5)
+    images = sorted(set(images))
+
+    if not images:
+        raise FileNotFoundError(
+            "Root folder mein islamic_background image nahi mili."
         )
 
-    # Mosque decoration
-    draw.ellipse(
-        (250, 1250, 830, 1830),
-        fill=(9, 48, 39)
-    )
-    draw.rectangle(
-        (250, 1500, 830, 1920),
-        fill=(9, 48, 39)
-    )
+    day_number = date.today().timetuple().tm_yday
+    selected = images[(day_number - 1) % len(images)]
 
-    draw.rectangle(
-        (130, 1050, 200, 1600),
-        fill=(12, 60, 48)
-    )
-    draw.polygon(
-        [(130, 1050), (165, 940), (200, 1050)],
-        fill=(210, 170, 95)
+    print("Selected background:", selected.name)
+    return selected
+
+
+def make_video_image():
+    background_path = choose_background()
+
+    image = Image.open(background_path).convert("RGB")
+    image = image.resize(
+        (WIDTH, HEIGHT),
+        Image.Resampling.LANCZOS
     )
 
-    draw.rectangle(
-        (880, 1050, 950, 1600),
-        fill=(12, 60, 48)
+    draw = ImageDraw.Draw(image, "RGBA")
+
+    # Dark transparent panel
+    panel = (65, 490, 1015, 1190)
+    draw.rounded_rectangle(
+        panel,
+        radius=45,
+        fill=(0, 25, 18, 205),
+        outline=(218, 177, 83, 255),
+        width=5
     )
-    draw.polygon(
-        [(880, 1050), (915, 940), (950, 1050)],
-        fill=(210, 170, 95)
-    )
 
-    image.save(BACKGROUND)
+    font_path = get_font()
 
+    title_font = ImageFont.truetype(font_path, 62)
+    hadith_font = ImageFont.truetype(font_path, 88)
+    ref_font = ImageFont.truetype(font_path, 43)
 
-def make_urdu_text():
-    image = Image.open(BACKGROUND).convert("RGB")
-    draw = ImageDraw.Draw(image)
-
-    font_path = find_font()
-    title_font = ImageFont.truetype(font_path, 66)
-    body_font = ImageFont.truetype(font_path, 53)
-    footer_font = ImageFont.truetype(font_path, 39)
-
-    gold = (238, 204, 135)
-    white = (255, 255, 255)
-
+    # Header
+    title = urdu(TITLE)
     draw.text(
-        (WIDTH // 2, 190),
-        shape_text("اسلامی حدیث"),
+        (540, 600),
+        title,
         font=title_font,
-        fill=gold,
-        anchor="mm"
+        fill=(255, 215, 130),
+        anchor="mm",
+        stroke_width=1,
+        stroke_fill=(0, 0, 0)
     )
 
-    y = 390
+    # Hadith
+    positions = [790, 930]
 
-    for line in TEXT_LINES:
-        if line:
-            font = footer_font if line == "آمین" else body_font
-            color = gold if line in [
-                "آج کی خوبصورت حدیث",
-                "آمین"
-            ] else white
+    for line, y in zip(HADITH_LINES, positions):
+        draw.text(
+            (540, y),
+            urdu(line),
+            font=hadith_font,
+            fill=(255, 255, 255),
+            anchor="mm",
+            stroke_width=2,
+            stroke_fill=(0, 0, 0)
+        )
 
-            draw.text(
-                (WIDTH // 2, y),
-                shape_text(line),
-                font=font,
-                fill=color,
-                anchor="mm"
-            )
-
-        y += 100
-
+    # Reference
     draw.text(
-        (WIDTH // 2, 1660),
-        shape_text("حوالہ: صحیح بخاری، حدیث نمبر 1"),
-        font=footer_font,
-        fill=gold,
+        (540, 1090),
+        urdu(REFERENCE),
+        font=ref_font,
+        fill=(255, 215, 130),
         anchor="mm"
     )
 
-    image.save(BACKGROUND)
+    temp_image = OUTPUT / "islamic_video_frame.jpg"
+    image.save(temp_image, quality=95)
+
+    return temp_image
 
 
-async def make_voice():
-    speech = edge_tts.Communicate(
-        SCRIPT,
-        VOICE,
-        rate="-12%",
-        volume="+0%"
-    )
-    await speech.save(str(AUDIO))
+def create_video():
+    frame = make_video_image()
 
-
-def make_video():
     command = [
         "ffmpeg",
         "-y",
         "-loop", "1",
-        "-i", str(BACKGROUND),
-        "-i", str(AUDIO),
-        "-vf", "scale=720:1280,format=yuv420p",
-        "-t", "40",
+        "-framerate", str(FPS),
+        "-i", str(frame),
+        "-t", str(DURATION),
+        "-vf",
+        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,format=yuv420p",
+        "-r", str(FPS),
         "-c:v", "libx264",
-        "-preset", "ultrafast",
-        "-r", "25",
-        "-c:a", "aac",
-        "-b:a", "128k",
-        "-af", "apad",
-        "-shortest",
-        "-movflags", "+faststart",
+        "-preset", "veryfast",
+        "-crf", "23",
+        "-an",
         str(VIDEO)
     ]
 
     subprocess.run(command, check=True)
 
-
-async def main():
-    print("Creating Islamic background...")
-    make_background()
-
-    print("Writing correct Urdu text...")
-    make_urdu_text()
-
-    print("Generating Urdu voice...")
-    await make_voice()
-
-    print("Making Islamic video...")
-    make_video()
-
-    print("SUCCESS:", VIDEO)
+    print("Video created successfully:", VIDEO)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    create_video()
