@@ -4,61 +4,62 @@ import urllib.request
 from pathlib import Path
 from datetime import date
 
-from PIL import Image, ImageDraw, ImageFont
-import arabic_reshaper
-from bidi.algorithm import get_display
+from PIL import Image, ImageDraw, ImageFont, features
 
 BASE = Path(__file__).parent
 OUTPUT = BASE / "videos"
 OUTPUT.mkdir(exist_ok=True)
 
 VIDEO = OUTPUT / "test.mp4"
+FRAME = OUTPUT / "islamic_video_frame.jpg"
 
 WIDTH = 1080
 HEIGHT = 1920
 DURATION = 40
 FPS = 30
 
-# Pehli sahih Hadith: Sahih al-Bukhari 1
+# Sahih al-Bukhari, Hadith 1
 TITLE = "حدیث نبوی ﷺ"
 HADITH_LINES = [
     "اعمال کا دارومدار",
     "نیتوں پر ہے۔"
 ]
-REFERENCE = "صحیح البخاری: 1"
+REFERENCE = "صحیح البخاری: حدیث 1"
 
 FONT_FILE = BASE / "NotoNastaliqUrdu.ttf"
+
 FONT_URL = (
     "https://raw.githubusercontent.com/google/fonts/main/"
     "ofl/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf"
 )
 
 
+def check_urdu_support():
+    if not features.check_feature("raqm"):
+        raise RuntimeError(
+            "Pillow mein RAQM support available nahi. "
+            "Urdu text sahi render nahi ho sakta."
+        )
+
+
 def get_font():
-    if FONT_FILE.exists():
-        return str(FONT_FILE)
+    if not FONT_FILE.exists():
+        print("Downloading Noto Nastaliq Urdu font...")
 
-    system_fonts = [
-        "/usr/share/fonts/truetype/noto/NotoNastaliqUrdu-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoNastaliqUrdu.ttf",
-    ]
+        request = urllib.request.Request(
+            FONT_URL,
+            headers={"User-Agent": "Mozilla/5.0"}
+        )
 
-    for path in system_fonts:
-        if Path(path).exists():
-            return path
+        with urllib.request.urlopen(request, timeout=60) as response:
+            FONT_FILE.write_bytes(response.read())
 
-    print("Downloading Urdu Nastaliq font...")
-    urllib.request.urlretrieve(FONT_URL, FONT_FILE)
     return str(FONT_FILE)
 
 
-def urdu(text):
-    reshaped = arabic_reshaper.reshape(text)
-    return get_display(reshaped)
-
-
-def choose_background():
+def load_background():
     images = []
+
     for pattern in (
         "islamic_background_*.jpg",
         "islamic_background_*.jpeg",
@@ -73,15 +74,35 @@ def choose_background():
             "Root folder mein islamic_background image nahi mili."
         )
 
+    # Har din background list mein se alag image select hogi.
     day_number = date.today().timetuple().tm_yday
     selected = images[(day_number - 1) % len(images)]
 
     print("Selected background:", selected.name)
+    print("Total backgrounds:", len(images))
+
     return selected
 
 
+def draw_urdu(draw, position, text, font, fill):
+    draw.text(
+        position,
+        text,
+        font=font,
+        fill=fill,
+        anchor="mm",
+        direction="rtl",
+        language="ur",
+        stroke_width=1,
+        stroke_fill=(0, 0, 0, 255)
+    )
+
+
 def make_video_image():
-    background_path = choose_background()
+    check_urdu_support()
+
+    background_path = load_background()
+    font_path = get_font()
 
     image = Image.open(background_path).convert("RGB")
     image = image.resize(
@@ -91,72 +112,67 @@ def make_video_image():
 
     draw = ImageDraw.Draw(image, "RGBA")
 
-    # Dark transparent panel
-    panel = (65, 490, 1015, 1190)
+    # Transparent dark panel
     draw.rounded_rectangle(
-        panel,
+        (55, 480, 1025, 1210),
         radius=45,
-        fill=(0, 25, 18, 205),
-        outline=(218, 177, 83, 255),
+        fill=(0, 20, 15, 220),
+        outline=(220, 180, 90, 255),
         width=5
     )
 
-    font_path = get_font()
+    title_font = ImageFont.truetype(font_path, 65)
+    hadith_font = ImageFont.truetype(font_path, 90)
+    reference_font = ImageFont.truetype(font_path, 45)
 
-    title_font = ImageFont.truetype(font_path, 62)
-    hadith_font = ImageFont.truetype(font_path, 88)
-    ref_font = ImageFont.truetype(font_path, 43)
-
-    # Header
-    title = urdu(TITLE)
-    draw.text(
-        (540, 600),
-        title,
-        font=title_font,
-        fill=(255, 215, 130),
-        anchor="mm",
-        stroke_width=1,
-        stroke_fill=(0, 0, 0)
+    # Heading
+    draw_urdu(
+        draw,
+        (540, 620),
+        TITLE,
+        title_font,
+        (255, 215, 130, 255)
     )
 
-    # Hadith
-    positions = [790, 930]
+    # Hadith lines
+    draw_urdu(
+        draw,
+        (540, 820),
+        HADITH_LINES[0],
+        hadith_font,
+        (255, 255, 255, 255)
+    )
 
-    for line, y in zip(HADITH_LINES, positions):
-        draw.text(
-            (540, y),
-            urdu(line),
-            font=hadith_font,
-            fill=(255, 255, 255),
-            anchor="mm",
-            stroke_width=2,
-            stroke_fill=(0, 0, 0)
-        )
+    draw_urdu(
+        draw,
+        (540, 970),
+        HADITH_LINES[1],
+        hadith_font,
+        (255, 255, 255, 255)
+    )
 
     # Reference
-    draw.text(
-        (540, 1090),
-        urdu(REFERENCE),
-        font=ref_font,
-        fill=(255, 215, 130),
-        anchor="mm"
+    draw_urdu(
+        draw,
+        (540, 1110),
+        REFERENCE,
+        reference_font,
+        (255, 215, 130, 255)
     )
 
-    temp_image = OUTPUT / "islamic_video_frame.jpg"
-    image.save(temp_image, quality=95)
-
-    return temp_image
+    image.save(FRAME, quality=95)
+    print("Urdu image created:", FRAME)
 
 
 def create_video():
-    frame = make_video_image()
+    make_video_image()
 
     command = [
         "ffmpeg",
         "-y",
         "-loop", "1",
         "-framerate", str(FPS),
-        "-i", str(frame),
+        "-i", str(FRAME),
         "-t", str(DURATION),
         "-vf",
         "scale=1080:1920:force_original_aspect_ratio=increase,"
@@ -172,6 +188,7 @@ def create_video():
     subprocess.run(command, check=True)
 
     print("Video created successfully:", VIDEO)
+    print("Audio: Disabled")
 
 
 if __name__ == "__main__":
