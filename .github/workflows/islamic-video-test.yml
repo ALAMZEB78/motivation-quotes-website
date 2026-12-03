@@ -1,5 +1,5 @@
 
-name: Islamic Video Generator Test
+name: Islamic Video Generator and TikTok Upload
 
 on:
   workflow_dispatch:
@@ -33,6 +33,7 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install --no-binary=Pillow pillow
+          pip install requests
 
       - name: Check Urdu Support
         run: |
@@ -46,3 +47,9 @@ jobs:
         with:
           name: Islamic-Urdu-Video
           path: videos/test.mp4
+
+      - name: Upload Video to TikTok
+        env:
+          TIKTOK_TOKEN_URL: ${{ secrets.TIKTOK_TOKEN_URL }}
+          TIKTOK_WORKER_SECRET: ${{ secrets.TIKTOK_WORKER_SECRET }}
+        run: python tiktok_direct_post.py
