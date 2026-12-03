@@ -1,13 +1,10 @@
+
 name: Islamic Video Generator Test
 
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 4 * * *"
-name: Islamic Video Generator Test
-
-on:
-  workflow_dispatch:
 
 permissions:
   contents: read
